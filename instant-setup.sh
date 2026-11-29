@@ -45,8 +45,8 @@ IDLE_TIMEOUT="${IDLE_TIMEOUT:-180}"
 IDLE_REDIRECT="${IDLE_REDIRECT:-/}"
 # Optional raw query fragment appended to the pdp11.html launch URL, for
 # example "fullscreen-button=off"; empty means no extra parameters.
-PDP11_EXTRA_PARAMS="${PDP11_EXTRA_PARAMS:-}"
-INSTALL_PLYMOUTH="${INSTALL_PLYMOUTH:-0}"
+PDP11_EXTRA_PARAMS="${PDP11_EXTRA_PARAMS:-fullscreen-button=off}"
+INSTALL_PLYMOUTH="${INSTALL_PLYMOUTH:-1}"
 
 # Escalate before any privileged phase: every step below expects root, so a
 # regular user is re-executed through sudo inside a single privileged process.
