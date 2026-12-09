@@ -267,11 +267,11 @@ JOURNALD_DROPIN="$JOURNALD_DROPIN_DIR/90-yapdp-kiosk.conf"
 install -d -m 0755 "$JOURNALD_DROPIN_DIR"
 cat > "$JOURNALD_DROPIN" <<'JOURNALD'
 # Managed by yaPDP-kiosk: keep the unattended exhibit's journal bounded.
-# Volatile storage avoids accumulating a persistent journal across reboots.
+# Keep useful diagnostics across reboots, but cap the persistent journal.
 [Journal]
-Storage=volatile
-RuntimeMaxUse=32M
-RuntimeMaxFileSize=8M
+Storage=persistent
+SystemMaxUse=32M
+SystemMaxFileSize=8M
 MaxRetentionSec=7day
 JOURNALD
 
@@ -302,6 +302,8 @@ fi
 
 systemctl enable --now logrotate.timer
 systemctl restart systemd-journald.service
+journalctl --rotate
+journalctl --vacuum-size=32M --vacuum-time=7d
 
 
 # Do not offer an in-place upgrade to a newer Ubuntu release on the public kiosk.
