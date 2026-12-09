@@ -102,7 +102,7 @@ for raw in directories:
         directory_state[raw] = {"exists": True, "mode": st.st_mode & 0o777, "uid": st.st_uid, "gid": st.st_gid}
     else:
         directory_state[raw] = {"exists": False}
-services = ["nginx.service", "gdm3.service", "yapdp-kiosk-guard.service", "getty@tty3.service"]
+services = ["nginx.service", "gdm3.service", "yapdp-kiosk-guard.service", "getty@tty3.service", "logrotate.timer"]
 account_existed = subprocess.run(["id", USER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 STATE.mkdir(parents=True, mode=0o700)
 files = {}
