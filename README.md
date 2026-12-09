@@ -341,6 +341,26 @@ curl -I http://127.0.0.1:8080/
 curl -I http://127.0.0.1:8080/yapdp/pdp11.html
 ```
 
+## Disk usage and diagnostics
+
+The kiosk installation applies a bounded logging policy for unattended operation:
+
+- The yaPDP-kiosk nginx virtual host disables access logs. Its warnings and errors
+  remain in Ubuntu's normal nginx error log.
+- The systemd journal is persistent across reboots, capped at 32 MiB, with
+  individual journal files capped at 8 MiB and a seven-day retention limit.
+  This is a system-wide journal limit, not a kiosk-user-only setting.
+- Installer and bootstrap logs are written under `/var/log/yapdp-kiosk/`
+  with restricted permissions. Logrotate keeps up to five compressed rotations,
+  applies a 2 MiB size threshold, and removes rotations older than seven days.
+- The logrotate timer and managed logging configuration are included in the
+  original-state snapshot and restored by deactivation.
+
+These limits bound retained logs; they do not impose a quota on the entire
+filesystem or on Chromium's profile, downloaded packages, crash reports, or
+yaPDP data. Check those separately if free space continues to fall during a
+long-running exhibit test.
+
 ## Operational notes
 
 - nginx binds to loopback only; the exhibit is not exposed to the museum LAN by

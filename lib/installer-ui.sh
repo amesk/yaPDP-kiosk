@@ -14,7 +14,9 @@ yapdp_log_init() {
   fi
 
   local log_dir="/var/log/yapdp-kiosk"
+  umask 027
   install -d -m 0750 "$log_dir"
+  chmod 0750 "$log_dir"
   LOG_FILE="$log_dir/install-$(date +%Y%m%d-%H%M%S)-$$.log"
   export YAPDP_INSTALL_LOG="$LOG_FILE"
   exec > >(tee -a "$LOG_FILE" >/dev/null) 2>&1

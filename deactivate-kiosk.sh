@@ -30,6 +30,9 @@ systemctl disable --now yapdp-kiosk-guard.service 2>/dev/null || true
 # whole nginx service: the host may serve unrelated local sites as well.
 python3 "$RESTORE"
 systemctl daemon-reload
+# journald reads its drop-ins at service start; apply the restored pre-kiosk
+# policy now rather than leaving the kiosk limits active until the next reboot.
+systemctl restart systemd-journald.service
 sysctl --system >/dev/null 2>&1 || true
 
 GRUB_UPDATE_OK=1

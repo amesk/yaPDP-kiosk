@@ -124,7 +124,9 @@ fi
 
 # Keep the console clean; all command output is retained in a per-run log.
 LOG_DIR="/var/log/yapdp-kiosk"
+umask 027
 install -d -m 0750 "$LOG_DIR"
+chmod 0750 "$LOG_DIR"
 LOG_FILE="$LOG_DIR/bootstrap-$(date +%Y%m%d-%H%M%S-%N).log"
 export YAPDP_INSTALL_LOG="$LOG_FILE"
 exec > >(tee -a "$LOG_FILE" >/dev/tty) 2>&1

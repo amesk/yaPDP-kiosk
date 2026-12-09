@@ -81,7 +81,7 @@ yapdp_phase 15 "Installing GNOME Kiosk session components..."
 if ! dpkg-query -W -f='${Status}' gnome-kiosk-script-session 2>/dev/null | grep -q "install ok installed"; then
   yapdp_run_with_spinner "Refreshing Ubuntu package lists" apt-get -o DPkg::Lock::Timeout=300 update
 fi
-yapdp_run_with_spinner "Installing GNOME Kiosk session components" env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y gnome-kiosk gnome-kiosk-script-session
+yapdp_run_with_spinner "Installing GNOME Kiosk session components" env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y gnome-kiosk gnome-kiosk-script-session logrotate
 
 KIOSK_WAYLAND_SESSION="/usr/share/wayland-sessions/gnome-kiosk-script-wayland.desktop"
 if [[ ! -x /usr/bin/gnome-kiosk-script || ! -f "$KIOSK_WAYLAND_SESSION" ]]; then
@@ -219,6 +219,10 @@ server {
     listen 127.0.0.1:8080;
     server_name localhost;
 
+    # The exhibit is served only over loopback; routine access records add no operational value.
+    access_log off;
+    error_log /var/log/nginx/error.log warn;
+
     root $KIOSK_DIR;
     index index.html;
 
@@ -254,6 +258,53 @@ if ! nginx -t; then
   echo "nginx configuration test failed; previous site configuration restored." >&2
   exit 1
 fi
+
+# Bound persistent diagnostics on unattended exhibit machines. Preserve the
+# system's normal logging outside the kiosk: only this nginx vhost drops access
+# records, while its warnings/errors continue through Ubuntu's normal logrotate.
+JOURNALD_DROPIN_DIR="/etc/systemd/journald.conf.d"
+JOURNALD_DROPIN="$JOURNALD_DROPIN_DIR/90-yapdp-kiosk.conf"
+install -d -m 0755 "$JOURNALD_DROPIN_DIR"
+cat > "$JOURNALD_DROPIN" <<'JOURNALD'
+# Managed by yaPDP-kiosk: keep the unattended exhibit's journal bounded.
+# Keep useful diagnostics across reboots, but cap the persistent journal.
+[Journal]
+Storage=persistent
+SystemMaxUse=32M
+SystemMaxFileSize=8M
+MaxRetentionSec=7day
+JOURNALD
+
+# Installer runs produce one diagnostic file each. Keep a short, compressed
+# history and cap unusually verbose runs without discarding the active log.
+LOGROTATE_CONFIG="/etc/logrotate.d/yapdp-kiosk"
+cat > "$LOGROTATE_CONFIG" <<'LOGROTATE'
+/var/log/yapdp-kiosk/*.log {
+    daily
+    maxsize 2M
+    rotate 5
+    maxage 7
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    dateext
+    su root root
+}
+LOGROTATE
+chmod 0644 "$LOGROTATE_CONFIG"
+
+if ! logrotate --debug "$LOGROTATE_CONFIG" >/dev/null 2>&1; then
+  echo "The yaPDP-kiosk logrotate configuration is invalid." >&2
+  exit 1
+fi
+
+systemctl enable --now logrotate.timer
+systemctl restart systemd-journald.service
+journalctl --rotate
+journalctl --vacuum-size=32M --vacuum-time=7d
+
 
 # Do not offer an in-place upgrade to a newer Ubuntu release on the public kiosk.
 # This controls release-upgrade notifications only; normal package/security updates remain available.

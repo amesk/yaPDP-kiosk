@@ -16,11 +16,19 @@ if STATE.exists():
         raise SystemExit("Existing original-state backup belongs to a different kiosk account.")
 
     # Extend older snapshots when a newer installer starts managing another
-    # file. Capture its current state before the installer changes it, without
+    # file or directory. Capture its current state before changing it, without
     # replacing any of the original entries already in the manifest.
-    raw = str(HOME / ".config/autostart/update-notifier.desktop")
     files = data.setdefault("files", {})
-    if raw not in files:
+    directories = data.setdefault("directories", {})
+    new_files = [
+        str(HOME / ".config/autostart/update-notifier.desktop"),
+        "/etc/systemd/journald.conf.d/90-yapdp-kiosk.conf",
+        "/etc/logrotate.d/yapdp-kiosk",
+    ]
+    changed = False
+    for raw in new_files:
+        if raw in files:
+            continue
         path = Path(raw)
         key = raw.lstrip("/")
         if path.is_symlink():
@@ -37,11 +45,25 @@ if STATE.exists():
             shutil.copy2(path, dest)
         else:
             files[raw] = {"kind": "absent"}
+        changed = True
+        print(f"Extended original-state backup with {raw}")
+
+    for raw in ("/etc/systemd/journald.conf.d", "/etc/logrotate.d"):
+        if raw in directories:
+            continue
+        path = Path(raw)
+        if path.is_dir():
+            st = path.stat()
+            directories[raw] = {"exists": True, "mode": st.st_mode & 0o777, "uid": st.st_uid, "gid": st.st_gid}
+        else:
+            directories[raw] = {"exists": False}
+        changed = True
+
+    if changed:
         tmp = STATE / "manifest.json.tmp"
         tmp.write_text(json.dumps(data, indent=2) + "\n")
         os.chmod(tmp, 0o600)
         tmp.replace(manifest)
-        print(f"Extended original-state backup with {raw}")
 
     print(f"Original system state already captured: {STATE}")
     raise SystemExit(0)
@@ -60,6 +82,7 @@ paths = [
  "/etc/systemd/logind.conf.d/90-yapdp-kiosk.conf",
  "/etc/systemd/system/ctrl-alt-del.target", "/etc/sysctl.d/90-yapdp-kiosk.conf",
  "/etc/modules-load.d/yapdp-kiosk.conf", "/etc/sudoers.d/yapdp-kiosk-vt-lock",
+  "/etc/systemd/journald.conf.d/90-yapdp-kiosk.conf", "/etc/logrotate.d/yapdp-kiosk",
  "/usr/local/lib/yapdp-kiosk/kiosk-guard.py",
  "/usr/local/lib/yapdp-kiosk/configure-gdm-boot-mode.py",
  "/usr/local/sbin/yapdp-vt-switch-lock", str(KIOSK_DIR / "config.js"),
@@ -70,7 +93,7 @@ paths = [
  str(HOME / ".config/autostart/update-notifier.desktop"),
  f"/var/lib/AccountsService/users/{USER}",
 ]
-directories = ["/etc/yapdp-kiosk", "/etc/systemd/system/gdm3.service.d", "/etc/systemd/system/getty@tty3.service.d", "/etc/systemd/logind.conf.d", "/etc/sysctl.d", "/etc/modules-load.d", "/usr/local/lib/yapdp-kiosk", "/var/lib/AccountsService/users", str(HOME / ".config"), str(HOME / ".local"), str(HOME / ".local/bin"), str(HOME / ".config/dconf"), str(HOME / ".config/autostart")]
+directories = ["/etc/yapdp-kiosk", "/etc/systemd/system/gdm3.service.d", "/etc/systemd/system/getty@tty3.service.d", "/etc/systemd/logind.conf.d", "/etc/systemd/journald.conf.d", "/etc/logrotate.d", "/etc/sysctl.d", "/etc/modules-load.d", "/usr/local/lib/yapdp-kiosk", "/var/lib/AccountsService/users", str(HOME / ".config"), str(HOME / ".local"), str(HOME / ".local/bin"), str(HOME / ".config/dconf"), str(HOME / ".config/autostart")]
 directory_state = {}
 for raw in directories:
     path = Path(raw)
@@ -79,7 +102,7 @@ for raw in directories:
         directory_state[raw] = {"exists": True, "mode": st.st_mode & 0o777, "uid": st.st_uid, "gid": st.st_gid}
     else:
         directory_state[raw] = {"exists": False}
-services = ["nginx.service", "gdm3.service", "yapdp-kiosk-guard.service", "getty@tty3.service"]
+services = ["nginx.service", "gdm3.service", "yapdp-kiosk-guard.service", "getty@tty3.service", "logrotate.timer"]
 account_existed = subprocess.run(["id", USER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 STATE.mkdir(parents=True, mode=0o700)
 files = {}
